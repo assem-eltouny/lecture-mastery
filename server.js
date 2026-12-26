@@ -137,6 +137,8 @@ function extractText(respJson) {
   return text;
 }
 
+const GEMINI_TIMEOUT_MS = Number(process.env.GEMINI_TIMEOUT_MS || 200000);
+
 async function callGemini(model, parts, opts = {}) {
   const body = {
     contents: [{ role: 'user', parts }],
@@ -155,7 +157,8 @@ async function callGemini(model, parts, opts = {}) {
   const r = await fetch(`${API_BASE}/models/${model}:generateContent?key=${API_KEY}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body)
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS)
   });
   const txt = await r.text();
   if (!r.ok) {
@@ -185,7 +188,7 @@ async function generateJSON(parts, opts = {}) {
   const models = await pickModels();
   let lastErr = null;
   for (const model of models) {
-    for (let attempt = 0; attempt < 3; attempt++) {
+    for (let attempt = 0; attempt < 4; attempt++) {
       try {
         const raw = await callGemini(model, parts, opts);
         try {
@@ -200,9 +203,9 @@ async function generateJSON(parts, opts = {}) {
       } catch (err) {
         lastErr = err;
         const s = err.status || 0;
-        const retryable = s === 429 || s === 500 || s === 502 || s === 503 || s === 504 || /timeout|fetch failed|ECONN|empty_response/.test(String(err.message));
+        const retryable = s === 429 || s === 500 || s === 502 || s === 503 || s === 504 || /timeout|timed out|abort|fetch failed|ECONN|empty_response/.test(String(err.message));
         if (!retryable) break;
-        await sleep(1200 * Math.pow(2, attempt) + Math.random() * 500);
+        await sleep(Math.min(20000, 2000 * Math.pow(2, attempt)) + Math.random() * 800);
       }
     }
   }
@@ -363,7 +366,7 @@ async function runAnalysis(jobId, buffer, fileName) {
     const pdfPart = { file_data: { mime_type: 'application/pdf', file_uri: fileRef.uri } };
 
     setJob(jobId, { stage: 'map', progress: 12, message: 'قراءة المحاضرة كاملة وبناء خريطة المحتوى…' });
-    let map = await generateJSON([pdfPart, { text: mapPrompt() }], { temperature: 0.2, maxOutputTokens: 24576 });
+    let map = await generateJSON([pdfPart, { text: mapPrompt() }], { temperature: 0.2, maxOutputTokens: 16384 });
     map = map && typeof map === 'object' ? map : {};
     let topics = Array.isArray(map.topics) ? map.topics.filter((t) => t && t.title) : [];
     if (!topics.length) topics = [{ id: 't1', title: map.title || 'المحاضرة كاملة', subtopics: [], pages: '', importance: 3 }];
