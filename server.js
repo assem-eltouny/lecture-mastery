@@ -250,7 +250,7 @@ ${list}
 ${AR_RULES}
 ${style === 'remedial' ? '- هذه أسئلة تقوية على نقاط ضعف الطالب: ركّز على التفاصيل الدقيقة والتمييز بين المفاهيم المتشابهة.' : ''}
 
-أنشئ ${count} سؤالاً متنوعاً (وزّعها على الموضوعات أعلاه بحسب وزنها) بهذه الأنواع:
+أنشئ ${count} سؤالاً متنوعاً بالضبط (وزّعها على الموضوعات أعلاه بحيث يحصل كل موضوع على سؤال أو سؤالين، وغطِّ كل موضوع) بهذه الأنواع:
 mcq (4 اختيارات، إجابة صحيحة واحدة، ومشتتات منطقية قريبة من الصواب)، tf (صح/خطأ مع تصحيح العبارة الخاطئة وسبب الخطأ)، fill (فراغ واحد أو أكثر مع كل الإجابات البديلة الصحيحة)، matching (أزواج: مصطلح↔تعريف أو كائن↔خصائص أو سبب↔نتيجة أو مرحلة↔وظيفة)، short (اذكر/عرّف/علل/قارن/وضّح مع عناصر الإجابة النموذجية)، thinking (استنتاج/تحليل/تطبيق/ربط بين أجزاء المحاضرة).
 
 أخرج JSON فقط:
@@ -274,7 +274,7 @@ mcq (4 اختيارات، إجابة صحيحة واحدة، ومشتتات من
  "page":3,
  "section":"عنوان الجزء في المحاضرة"
 }]}
-اجعل عدد أسئلة mcq نحو 40%، والباقي موزع. لا تُخرج أي نص خارج JSON.`;
+لا تزد عدد الأسئلة عن المطلوب ولا تنقص عنه. وزّع الأنواع بتنوع حقيقي (mcq وتفكير علمي وإكمال وتوصيل وإجابة قصيرة وصح/خطأ) بحيث يظهر أكثر من نوع. لا تُخرج أي نص خارج JSON.`;
 }
 
 /* ------------------------------ validation ------------------------------ */
@@ -384,15 +384,16 @@ async function runAnalysis(jobId, buffer, fileName) {
     const perBatch = 3;
     const batches = [];
     for (let i = 0; i < topics.length; i += perBatch) batches.push(topics.slice(i, i + perBatch));
-    const totalQ = Math.min(60, Math.max(24, topics.length * 6));
-    const perBatchCount = Math.min(16, Math.max(8, Math.round(totalQ / batches.length)));
+    // per the owner's rule: 15-21 questions per lecture, spread over every topic
+    const totalQ = Math.min(21, Math.max(15, topics.length * 2));
 
     let all = [];
     for (let b = 0; b < batches.length; b++) {
       const pct = 24 + Math.round(((b) / batches.length) * 62);
       setJob(jobId, { progress: pct, message: `توليد أسئلة الموضوعات (${b + 1}/${batches.length}): ${batches[b].map((t) => t.title).join('، ')}` });
+      const batchCount = Math.max(4, Math.round(totalQ * (batches[b].length / topics.length)));
       try {
-        const res = await generateJSON([pdfPart, { text: questionsPrompt(batches[b], perBatchCount, 'normal') }], { temperature: 0.45, maxOutputTokens: 16384 });
+        const res = await generateJSON([pdfPart, { text: questionsPrompt(batches[b], batchCount, 'normal') }], { temperature: 0.45, maxOutputTokens: 8192 });
         const qs = (res.questions || []).map((q) => cleanQuestion(q, topicIds)).filter(Boolean);
         all = all.concat(qs);
       } catch (e) {
