@@ -378,18 +378,18 @@ async function runAnalysis(jobId, buffer, fileName) {
     setJob(jobId, { progress: 24, contentMap: { ...map, topics }, message: `تم بناء خريطة المحتوى: ${topics.length} موضوعات. جاري توليد الأسئلة…` });
 
     // group topics into batches by importance so every topic is covered
-    const perBatch = 2;
+    const perBatch = 3;
     const batches = [];
     for (let i = 0; i < topics.length; i += perBatch) batches.push(topics.slice(i, i + perBatch));
-    const totalQ = Math.min(120, Math.max(30, topics.length * 10));
-    const perBatchCount = Math.max(8, Math.round(totalQ / batches.length));
+    const totalQ = Math.min(60, Math.max(24, topics.length * 6));
+    const perBatchCount = Math.min(16, Math.max(8, Math.round(totalQ / batches.length)));
 
     let all = [];
     for (let b = 0; b < batches.length; b++) {
       const pct = 24 + Math.round(((b) / batches.length) * 62);
       setJob(jobId, { progress: pct, message: `توليد أسئلة الموضوعات (${b + 1}/${batches.length}): ${batches[b].map((t) => t.title).join('، ')}` });
       try {
-        const res = await generateJSON([pdfPart, { text: questionsPrompt(batches[b], perBatchCount, 'normal') }], { temperature: 0.45, maxOutputTokens: 32768 });
+        const res = await generateJSON([pdfPart, { text: questionsPrompt(batches[b], perBatchCount, 'normal') }], { temperature: 0.45, maxOutputTokens: 16384 });
         const qs = (res.questions || []).map((q) => cleanQuestion(q, topicIds)).filter(Boolean);
         all = all.concat(qs);
       } catch (e) {

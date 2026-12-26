@@ -702,6 +702,24 @@ VIEWS.result = async ({ sessionId }) => {
     <p class="small">${typeLabel(r.weakestType[0])} — ${nf(r.weakestType[1].wrong)} خطأ من ${nf(r.weakestType[1].total)}.</p>
   </div>` : ''}
 
+  ${session.blind ? `
+  <div class="card">
+    <div class="card-title">مراجعة الأسئلة والإجابات</div>
+    ${session.items.map((it, idx) => {
+      const q = state.questions.find((x) => x.id === it.qid);
+      if (!q) return '';
+      const correctText = q.type === 'mcq' ? (q.options || [])[q.correctIndex] : q.type === 'tf' ? (q.answerBool ? 'صح' : 'خطأ') : q.type === 'fill' ? (q.accepted || []).join(' / ') : q.type === 'matching' ? (q.pairs || []).map((p) => `${p.left}: ${p.right}`).join(' · ') : q.modelAnswer;
+      return `<div class="topic-line">
+        <div class="tl-top">
+          <span style="flex:1">${nf(idx + 1)}. ${T(q.stem)}</span>
+          <span class="badge ${it.correct ? 'easy' : it.helped ? 'medium' : 'hard'}">${it.correct ? 'صح' : it.helped ? 'مساعدة' : 'خطأ'}</span>
+        </div>
+        <p class="small muted">الإجابة الصحيحة: ${T(correctText)}</p>
+        ${q.explanation ? `<p class="tiny muted">${T(q.explanation)}</p>` : ''}
+      </div>`;
+    }).join('')}
+  </div>` : ''}
+
   <div class="row">
     <button class="btn wide" data-act="open-lecture" data-id="${session.lectureId}">العودة إلى المحاضرة</button>
   </div>`;
