@@ -517,7 +517,7 @@ ${b.section ? 'الجزء في المحاضرة: ' + b.section : ''}
       const ext = path.extname(filePath).toLowerCase();
       res.writeHead(200, {
         'content-type': MIME[ext] || 'application/octet-stream',
-        'cache-control': ext === '.html' ? 'no-cache' : 'public, max-age=3600'
+        'cache-control': (ext === '.html' || ext === '.css' || ext === '.js') ? 'no-cache, must-revalidate' : 'public, max-age=86400'
       });
       res.end(data);
     });
