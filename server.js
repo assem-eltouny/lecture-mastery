@@ -366,7 +366,7 @@ async function runAnalysis(jobId, buffer, fileName) {
     const pdfPart = { file_data: { mime_type: 'application/pdf', file_uri: fileRef.uri } };
 
     setJob(jobId, { stage: 'map', progress: 12, message: 'قراءة المحاضرة كاملة وبناء خريطة المحتوى…' });
-    let map = await generateJSON([pdfPart, { text: mapPrompt() }], { temperature: 0.2, maxOutputTokens: 16384 });
+    let map = await generateJSON([pdfPart, { text: mapPrompt() }], { temperature: 0.2, maxOutputTokens: 20480 });
     map = map && typeof map === 'object' ? map : {};
     let topics = Array.isArray(map.topics) ? map.topics.filter((t) => t && t.title) : [];
     if (!topics.length) topics = [{ id: 't1', title: map.title || 'المحاضرة كاملة', subtopics: [], pages: '', importance: 3 }];
