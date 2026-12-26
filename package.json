@@ -1,0 +1,13 @@
+{
+  "name": "lecture-mastery",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lecture Mastery — اختبر، تعلّم، أتقن. Turn a lecture PDF into a content map, a question bank, exams and mastery tracking.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "engines": { "node": ">=18" },
+  "license": "UNLICENSED"
+}
