@@ -609,7 +609,7 @@ async function finishExam() {
     id: 'ses_' + Math.random().toString(36).slice(2, 10),
     lectureId: ex.lectureId, scope: ex.scope, topicId: ex.topic, blind: ex.blind,
     startedAt: ex.startedAt, endedAt: now(), durationMs: now() - ex.startedAt,
-    total: attempted.length, correct, wrong: attempted.length - correct - helped, helped, pending: pendingCount,
+    total: attempted.length, examTotal: items.length, correct, wrong: attempted.length - correct - helped, helped, pending: pendingCount,
     pct: attempted.length ? Math.round((correct / attempted.length) * 100) : 0,
     items
   };
@@ -661,7 +661,7 @@ VIEWS.result = async ({ sessionId }) => {
       <div>
         <h2 style="font-size:18px">${r.level}</h2>
         <p class="muted small">${T(r.lecture?.title || '')}</p>
-        <p class="muted tiny">${dur(session.durationMs)} · ${nf(session.total)} سؤال</p>
+        <p class="muted tiny">${dur(session.durationMs)} · أجبت ${nf(session.total)} من ${nf(session.examTotal || session.total)} سؤالًا</p>
       </div>
       <div class="ring" style="--p:${session.pct};--size:104px"><div><b>${nf(session.pct)}%</b><small>الدرجة</small></div></div>
     </div>
@@ -670,6 +670,7 @@ VIEWS.result = async ({ sessionId }) => {
       <div class="kpi"><b style="color:var(--bad)">${nf(session.wrong)}</b><span>خطأ</span></div>
       <div class="kpi"><b style="color:var(--warn)">${nf(session.helped)}</b><span>مساعدة</span></div>
     </div>
+    ${(session.examTotal && session.total < session.examTotal) ? `<p class="tiny muted" style="margin-top:10px">الدرجة محسوبة على ${nf(session.total)} سؤالًا أجبتها؛ ${nf(session.examTotal - session.total)} سؤالًا لم تُجب عنها في هذا الاختبار.</p>` : ''}
     ${session.pending ? `<p class="tiny muted" style="margin-top:10px">${nf(session.pending)} سؤالًا قصيرًا/تفكيرًا سُجّل للمراجعة الذاتية ولم يُحسب في الدرجة — ستجده في «مراجعة الأسئلة والإجابات».</p>` : ''}
     <div class="row between" style="margin-top:12px">
       <span class="small muted">نسبة إتقان المحاضرة</span>
