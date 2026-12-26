@@ -845,6 +845,7 @@ VIEWS.data = async () => {
     <div class="row wrap" style="margin-top:14px;gap:8px">
       <button class="btn sm" data-act="export">تصدير نسخة احتياطية</button>
       <button class="btn sm" data-act="import">استيراد نسخة</button>
+      <button class="btn sm ghost" data-act="restore-library">استعادة المكتبة الجاهزة</button>
       <button class="btn sm danger" data-act="delete-all">حذف كل البيانات</button>
     </div>
     <input type="file" id="import-file" accept="application/json,.json" hidden>
@@ -1075,6 +1076,17 @@ const ACTIONS = {
     toast('تم تصدير النسخة');
   },
   import: () => $('#import-file')?.click(),
+  'restore-library': async () => {
+    try {
+      const r = await fetch('/seed.json', { cache: 'no-store' });
+      if (!r.ok) throw new Error('no seed');
+      await importAll(await r.json());
+      localStorage.setItem('lm-seeded', '1');
+      await loadAll();
+      toast('تم استعادة المكتبة الجاهزة');
+      go('home');
+    } catch (e) { toast('تعذر استعادة المكتبة'); }
+  },
   'delete-all': () => {
     modal(`<h3 style="font-size:16px">حذف كل البيانات؟</h3>
       <p class="small muted" style="margin-top:8px">كل المحاضرات وبنك الأسئلة والنتائج والتقدّم. لا يمكن التراجع.</p>
@@ -1112,12 +1124,27 @@ function bindGlobal() {
   window.addEventListener('popstate', () => back());
 }
 
+async function autoSeed() {
+  try {
+    if (state.lectures.length) return;
+    if (localStorage.getItem('lm-seeded') === '1') return;
+    const r = await fetch('/seed.json', { cache: 'no-store' });
+    if (!r.ok) return;
+    const data = await r.json();
+    if (!data || !Array.isArray(data.lectures) || !data.lectures.length) return;
+    await importAll(data);
+    localStorage.setItem('lm-seeded', '1');
+    await loadAll();
+  } catch (e) { console.error('seed', e); }
+}
+
 async function init() {
   const saved = localStorage.getItem('lm-theme');
   applyTheme(saved || (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
   bindGlobal();
   try {
     await loadAll();
+    await autoSeed();
   } catch (e) {
     console.error(e);
   }
