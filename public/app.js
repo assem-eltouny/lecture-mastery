@@ -450,10 +450,12 @@ VIEWS.exam = async () => {
     body = `<div class="stack" id="opts">
       ${(q.options || []).map((o, i) => {
         let cls = 'opt';
-        if (answered) {
+        if (answered && !ex.blind) {
           if (i === q.correctIndex) cls += ' correct';
           else if (i === a.chosen) cls += ' wrong';
           else cls += ' dim';
+        } else if (answered) {
+          if (i === a.chosen) cls += ' sel';
         }
         return `<button class="${cls}" data-act="answer-mcq" data-i="${i}" ${answered ? 'disabled' : ''}>
           <span class="key">${['أ', 'ب', 'ج', 'د'][i] || i + 1}</span><span>${T(o)}</span></button>`;
@@ -461,8 +463,8 @@ VIEWS.exam = async () => {
     </div>`;
   } else if (q.type === 'tf') {
     body = `<div class="grid2">
-      <button class="opt ${answered && q.answerBool === true ? 'correct' : ''} ${answered && a.chosen === true && q.answerBool !== true ? 'wrong' : ''} ${answered && a.chosen !== true && q.answerBool !== true ? 'dim' : ''}" data-act="answer-tf" data-v="1" ${answered ? 'disabled' : ''}><span class="key">✓</span><span>صح</span></button>
-      <button class="opt ${answered && q.answerBool === false ? 'correct' : ''} ${answered && a.chosen === false && q.answerBool !== false ? 'wrong' : ''} ${answered && a.chosen !== false && q.answerBool !== false ? 'dim' : ''}" data-act="answer-tf" data-v="0" ${answered ? 'disabled' : ''}><span class="key">✕</span><span>خطأ</span></button>
+      <button class="opt ${answered && !ex.blind && q.answerBool === true ? 'correct' : ''} ${answered && !ex.blind && a.chosen === true && q.answerBool !== true ? 'wrong' : ''} ${answered && !ex.blind && a.chosen !== true && q.answerBool !== true ? 'dim' : ''} ${answered && ex.blind && a.chosen === true ? 'sel' : ''}" data-act="answer-tf" data-v="1" ${answered ? 'disabled' : ''}><span class="key">✓</span><span>صح</span></button>
+      <button class="opt ${answered && !ex.blind && q.answerBool === false ? 'correct' : ''} ${answered && !ex.blind && a.chosen === false && q.answerBool !== false ? 'wrong' : ''} ${answered && !ex.blind && a.chosen !== false && q.answerBool !== false ? 'dim' : ''} ${answered && ex.blind && a.chosen === false ? 'sel' : ''}" data-act="answer-tf" data-v="0" ${answered ? 'disabled' : ''}><span class="key">✕</span><span>خطأ</span></button>
     </div>`;
   } else if (q.type === 'fill') {
     body = `<div class="stack">
@@ -478,9 +480,9 @@ VIEWS.exam = async () => {
     body = `<div class="stack">
       ${(q.pairs || []).map((p, i) => {
         const val = (ex.drafts[ex.index] || {})[i] || '';
-        const ok = answered && normAnswer(val) === normAnswer(p.right);
-        return `<div class="match-row" style="${answered ? (ok ? 'border-color:var(--ok)' : 'border-color:var(--bad)') : ''}">
-          <div class="left">${T(p.left)} ${answered ? (ok ? '<span class="badge easy">صح</span>' : `<span class="badge hard">الصحيح: ${T(p.right)}</span>`) : ''}</div>
+        const ok = answered && !ex.blind && normAnswer(val) === normAnswer(p.right);
+        return `<div class="match-row" style="${answered && !ex.blind ? (ok ? 'border-color:var(--ok)' : 'border-color:var(--bad)') : ''}">
+          <div class="left">${T(p.left)} ${answered && !ex.blind ? (ok ? '<span class="badge easy">صح</span>' : `<span class="badge hard">الصحيح: ${T(p.right)}</span>`) : ''}</div>
           <select class="select" data-match-i="${i}" ${answered ? 'disabled' : ''}>
             <option value="">— اختر —</option>
             ${opts.map((r) => `<option value="${esc(r)}" ${val === r ? 'selected' : ''}>${T(r)}</option>`).join('')}
@@ -493,7 +495,7 @@ VIEWS.exam = async () => {
     const draft = ex.drafts[ex.index] || '';
     body = `<div class="stack">
       <textarea class="textarea" id="short-input" placeholder="اكتب إجابتك…" ${answered ? 'disabled' : ''}>${esc(draft)}</textarea>
-      ${answered ? `
+      ${answered && ex.blind ? `<div class="note info small">تم تسجيل إجابتك. ستُعرض الإجابة النموذجية في نهاية الاختبار لتقييمها بنفسك.</div>` : answered ? `
         <div class="card flat">
           <div class="card-title">الإجابة النموذجية</div>
           <p class="small">${T(q.modelAnswer || q.explanation || '')}</p>
@@ -504,7 +506,7 @@ VIEWS.exam = async () => {
             <button class="btn sm" data-act="self-grade" data-g="partial">أجبت بعضها</button>
             <button class="btn sm ghost" data-act="self-grade" data-g="none">لم أجب</button>
           </div>`}
-        </div>` : `<button class="btn primary wide" data-act="answer-short">اعرض الإجابة النموذجية</button>`}
+        </div>` : `<button class="btn primary wide" data-act="answer-short">${ex.blind ? 'سجّل الإجابة' : 'اعرض الإجابة النموذجية'}</button>`}
     </div>`;
   }
 
@@ -571,7 +573,7 @@ VIEWS.exam_after = () => {
   }));
 };
 
-async function recordAttempt(q, { correct, helped, chosen, selfGrade }) {
+async function recordAttempt(q, { correct, helped, chosen, selfGrade, pending }) {
   const lecture = getLecture(state.exam.lectureId);
   lecture.answeredSeq = (lecture.answeredSeq || 0) + 1;
   lecture.lastActiveAt = now();
@@ -581,8 +583,8 @@ async function recordAttempt(q, { correct, helped, chosen, selfGrade }) {
   await db.put('lectures', lecture);
   state.questions = state.questions.map((x) => (x.id === q.id ? q : x));
   state.exam.answers[state.exam.index] = {
-    done: true, correct: !helped && correct, helped: !!helped, chosen, selfGrade,
-    qid: q.id, at: now()
+    done: true, correct: !helped && !pending && correct, helped: !!helped, chosen, selfGrade,
+    pending: !!pending, qid: q.id, at: now()
   };
   state.exam.questionStartAt = now();
 }
@@ -596,17 +598,18 @@ async function finishExam() {
     return {
       qid, type: q.type, topicId: q.topicId, difficulty: q.difficulty,
       done: !!a.done, correct: !!a.correct, helped: !!a.helped, flagged: !!ex.flagged[i],
-      chosen: a.chosen ?? null, selfGrade: a.selfGrade || null
+      pending: !!a.pending, chosen: a.chosen ?? null, selfGrade: a.selfGrade || null
     };
   });
-  const attempted = items.filter((i) => i.done);
+  const attempted = items.filter((i) => i.done && !i.pending);
+  const pendingCount = items.filter((i) => i.pending).length;
   const correct = attempted.filter((i) => i.correct).length;
   const helped = attempted.filter((i) => i.helped).length;
   const session = {
     id: 'ses_' + Math.random().toString(36).slice(2, 10),
     lectureId: ex.lectureId, scope: ex.scope, topicId: ex.topic, blind: ex.blind,
     startedAt: ex.startedAt, endedAt: now(), durationMs: now() - ex.startedAt,
-    total: attempted.length, correct, wrong: attempted.length - correct - helped, helped,
+    total: attempted.length, correct, wrong: attempted.length - correct - helped, helped, pending: pendingCount,
     pct: attempted.length ? Math.round((correct / attempted.length) * 100) : 0,
     items
   };
@@ -667,6 +670,7 @@ VIEWS.result = async ({ sessionId }) => {
       <div class="kpi"><b style="color:var(--bad)">${nf(session.wrong)}</b><span>خطأ</span></div>
       <div class="kpi"><b style="color:var(--warn)">${nf(session.helped)}</b><span>مساعدة</span></div>
     </div>
+    ${session.pending ? `<p class="tiny muted" style="margin-top:10px">${nf(session.pending)} سؤالًا قصيرًا/تفكيرًا سُجّل للمراجعة الذاتية ولم يُحسب في الدرجة — ستجده في «مراجعة الأسئلة والإجابات».</p>` : ''}
     <div class="row between" style="margin-top:12px">
       <span class="small muted">نسبة إتقان المحاضرة</span>
       <b class="small">${nf(stats.masteryPct)}%</b>
@@ -712,7 +716,7 @@ VIEWS.result = async ({ sessionId }) => {
       return `<div class="topic-line">
         <div class="tl-top">
           <span style="flex:1">${nf(idx + 1)}. ${T(q.stem)}</span>
-          <span class="badge ${it.correct ? 'easy' : it.helped ? 'medium' : 'hard'}">${it.correct ? 'صح' : it.helped ? 'مساعدة' : 'خطأ'}</span>
+          <span class="badge ${it.pending ? 'medium' : it.correct ? 'easy' : it.helped ? 'medium' : 'hard'}">${it.pending ? 'تقييم ذاتي' : it.correct ? 'صح' : it.helped ? 'مساعدة' : 'خطأ'}</span>
         </div>
         <p class="small muted">الإجابة الصحيحة: ${T(correctText)}</p>
         ${q.explanation ? `<p class="tiny muted">${T(q.explanation)}</p>` : ''}
@@ -956,6 +960,12 @@ const ACTIONS = {
   },
   'answer-short': async () => {
     const q = examQuestion(state.exam.index);
+    if (state.exam.blind) {
+      const draft = state.exam.drafts[state.exam.index] || '';
+      await recordAttempt(q, { correct: false, chosen: draft, pending: true });
+      render();
+      return;
+    }
     const a = state.exam.answers[state.exam.index] || {};
     state.exam.answers[state.exam.index] = { ...a, done: true, revealed: true, correct: false, helped: false };
     render();
