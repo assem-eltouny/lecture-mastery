@@ -215,10 +215,17 @@ export async function exportAll() {
   return { app: 'lecture-mastery', version: 1, exportedAt: new Date().toISOString(), lectures, questions, sessions };
 }
 
-export async function importAll(data) {
+export async function importAll(data, opts) {
   if (!data || !Array.isArray(data.lectures)) throw new Error('ملف غير صالح');
-  await db.clearAll();
-  for (const l of data.lectures) await db.put('lectures', l);
-  for (const q of data.questions || []) await db.put('questions', q);
-  for (const s of data.sessions || []) await db.put('sessions', s);
+  const merge = !!(opts && opts.merge);
+  if (!merge) await db.clearAll();
+  for (const l of data.lectures) {
+    if (merge && (await db.get('lectures', l.id))) continue;   // keep the user's own copy and progress
+    await db.put('lectures', l);
+  }
+  for (const q of data.questions || []) {
+    if (merge && (await db.get('questions', q.id))) continue;
+    await db.put('questions', q);
+  }
+  if (!merge) for (const s of data.sessions || []) await db.put('sessions', s);
 }

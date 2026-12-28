@@ -1080,10 +1080,10 @@ const ACTIONS = {
     try {
       const r = await fetch('/seed.json', { cache: 'no-store' });
       if (!r.ok) throw new Error('no seed');
-      await importAll(await r.json());
+      await importAll(await r.json(), { merge: true });
       localStorage.setItem('lm-seeded', '1');
       await loadAll();
-      toast('تم استعادة المكتبة الجاهزة');
+      toast('تمت إضافة المحاضرات الناقصة من المكتبة الجاهزة');
       go('home');
     } catch (e) { toast('تعذر استعادة المكتبة'); }
   },
@@ -1126,13 +1126,15 @@ function bindGlobal() {
 
 async function autoSeed() {
   try {
-    if (state.lectures.length) return;
-    if (localStorage.getItem('lm-seeded') === '1') return;
     const r = await fetch('/seed.json', { cache: 'no-store' });
     if (!r.ok) return;
     const data = await r.json();
     if (!data || !Array.isArray(data.lectures) || !data.lectures.length) return;
-    await importAll(data);
+    const have = new Set(state.lectures.map((l) => l.id));
+    const missing = data.lectures.filter((l) => !have.has(l.id));
+    if (!missing.length) { localStorage.setItem('lm-seeded', '1'); return; }
+    const ids = new Set(missing.map((l) => l.id));
+    await importAll({ lectures: missing, questions: (data.questions || []).filter((q) => ids.has(q.lectureId)) }, { merge: true });
     localStorage.setItem('lm-seeded', '1');
     await loadAll();
   } catch (e) { console.error('seed', e); }
